@@ -47,21 +47,8 @@ Next.js route handler ── rate limit ── collectJobs() ── Adzuna │ R
 - Per-IP rate limiting, request timeouts, and generic error responses that leak no internals.
 - No login, no stored CVs and no database yet, so there is no personal data to leak.
 
-## Run locally
 
-```bash
-npm install
-cp .env.example .env.local   # add free Adzuna keys from developer.adzuna.com
-npm run dev
-```
 
-Without Adzuna keys the app still works with Remotive and Arbeitnow, and the dashboard shows Adzuna as "Needs API key".
-
-## Deploy on Vercel
-
-1. Push to GitHub and import the repo in Vercel.
-2. Add `ADZUNA_APP_ID` and `ADZUNA_APP_KEY` under Project Settings, Environment Variables.
-3. Deploy. `vercel.json` schedules a daily 04:00 UTC (06:00 SAST) call that refreshes the cache.
 
 ## Data sources and honesty
 
