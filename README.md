@@ -1,6 +1,7 @@
 # JobPilot AI
 
 
+
 **Author:** Zethu Vanessa Mokoena · [GitHub](https://github.com/vanemokoena) · [LinkedIn](https://www.linkedin.com/in/vanezethumokoena23)
 
 ## What it does
