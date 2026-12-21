@@ -54,15 +54,25 @@ A separate service I built to collect vacancies. It stores them in Neon Postgres
 - Job text is stripped of HTML and rendered as plain text, so third-party content cannot inject markup.
 - Only `http(s)` vacancy links are accepted, opened with `rel="noopener noreferrer"`.
 - Per-IP rate limiting, request timeouts, and generic error responses that leak no internals.
-- JobPilot AI itself has no login and stores no CVs. Vacancy data is held by the Intake API behind a single admin login, and screenshots can be redacted before they are saved.
+- Accounts use Neon Auth. CV text and generated documents are stored in my Neon database, are only readable by their owner, and are never exposed publicly. Vacancy data from the Intake API is held behind its own admin login, and screenshots can be redacted before they are saved.
+- Database queries are parameterised, uploads are limited by size and checked by content, and secrets live only in environment variables.
 
 ## Data sources and honesty
 
 Listings from Remotive and Arbeitnow come from their public APIs and link back to the original vacancy. Both require attribution. Vacancies from my Intake API are ones I added myself. Remote roles are mostly international, so the scorer flags region restrictions. I do not scrape LinkedIn, PNet, Indeed or any site that forbids automated access, and I never bypass CAPTCHA or login walls. Third-party APIs can change or go down, and the source-health card shows when they do.
 
+## Accounts, CV upload and document generation
+
+Users sign up and sign in with Neon Auth (managed Better Auth), with sessions in secure cookies. Each user's data is stored in Neon Postgres and every query is filtered by the signed-in user.
+
+- **Career Profile:** I upload a CV as PDF or DOCX (up to 3 MB, file type checked from its content). The profile is filled from what the CV says: name, email, phone, skills found in the text, and the education, experience, projects and certification sections. Nothing is invented, and I can correct every field before saving.
+- **Generate resume & cover letter:** on any vacancy, one button builds a tailored CV and cover letter from my saved profile. Skills that appear in the vacancy are listed first, and no skill, qualification or date is ever added. Both download as DOCX.
+- **My Applications:** every generated pair is stored per vacancy with its match score and a status I update (documents prepared, applied, interview and so on). Regenerating the same vacancy updates it instead of creating a duplicate.
+- Nothing is sent for me. I review the documents and apply on the original vacancy myself.
+
 ## Not built yet
 
-Planned, not claimed: user accounts for JobPilot AI itself, CV upload and parsing, tailored CV and cover-letter generation, Gmail OAuth drafts, Playwright-assisted forms, weekly and monthly reports, notifications, and a fuller automated test suite. Applications are never sent without explicit approval.
+Planned, not claimed: OCR for scanned CVs, matching that uses my saved profile skills instead of a fixed list, Gmail OAuth drafts, Playwright-assisted forms, weekly and monthly reports, notifications, and a fuller automated test suite. Applications are never sent without explicit approval.
 
 ## What I learned
 

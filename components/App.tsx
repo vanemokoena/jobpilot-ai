@@ -2,15 +2,14 @@
 import { useEffect, useMemo, useState } from "react";
 import type { ApiResponse, Job, Row } from "@/lib/types";
 import { profile } from "@/lib/profile";
+import { ApplicationsView, AuthChip, ProfileView, useMe } from "./Panels";
 
 type View = "dashboard" | "discover" | "recommended" | "applications" | "profile";
-type Tracked = Record<string, { job: Job; status: string }>;
 const NAV: { id: View; label: string; icon: string }[] = [
   { id: "dashboard", label: "Dashboard", icon: "▦" }, { id: "discover", label: "Discover Jobs", icon: "◎" },
   { id: "recommended", label: "Recommended", icon: "★" }, { id: "applications", label: "My Applications", icon: "✓" },
   { id: "profile", label: "Career Profile", icon: "☺" },
 ];
-const STATUSES = ["Saved", "Applied", "Interview", "Offer", "Rejected", "Withdrawn"];
 const ago = (iso: string) => { const d = Math.floor((Date.now() - Date.parse(iso)) / 864e5); return d <= 0 ? "today" : d === 1 ? "yesterday" : `${d} days ago`; };
 
 function Bars({ rows }: { rows: Row[] }) {
@@ -19,7 +18,7 @@ function Bars({ rows }: { rows: Row[] }) {
     <li key={r.label}><span>{r.label}</span><div><i style={{ width: `${(r.value / max) * 100}%` }} /></div><b>{r.value}</b></li>))}</ul>);
 }
 
-function JobCard({ job, tracked, onTrack }: { job: Job; tracked: boolean; onTrack: () => void }) {
+function JobCard({ job, busy, onGenerate }: { job: Job; busy: boolean; onGenerate: () => void }) {
   const cls = job.match === "Not eligible" ? "bad" : job.score >= 65 ? "good" : job.score >= 50 ? "mid" : "low";
   return (
     <article className="job">
@@ -39,7 +38,7 @@ function JobCard({ job, tracked, onTrack }: { job: Job; tracked: boolean; onTrac
       </details>
       <div className="actions">
         <a className="btn" href={job.url} target="_blank" rel="noopener noreferrer">View original vacancy</a>
-        <button className="btn ghost" onClick={onTrack}>{tracked ? "Tracked" : "Track application"}</button>
+        <button className="btn ghost" disabled={busy} onClick={onGenerate}>{busy ? "Generating…" : "Generate resume & cover letter"}</button>
       </div>
     </article>
   );
@@ -49,16 +48,24 @@ export default function App() {
   const [view, setView] = useState<View>("dashboard");
   const [data, setData] = useState<ApiResponse | null>(null);
   const [error, setError] = useState("");
-  const [tracked, setTracked] = useState<Tracked>({});
+  const me = useMe();
+  const [busy, setBusy] = useState(""); const [notice, setNotice] = useState("");
   const [q, setQ] = useState(""); const [source, setSource] = useState("all"); const [remote, setRemote] = useState(false);
   const [hide, setHide] = useState(true); const [min, setMin] = useState(0); const [limit, setLimit] = useState(30);
 
   useEffect(() => {
     fetch("/api/jobs").then(async (r) => { const j = await r.json(); if (!r.ok) throw new Error(j.error); setData(j); }).catch((e) => setError(e.message || "Could not load jobs."));
-    try { setTracked(JSON.parse(localStorage.getItem("jobpilot.tracked") ?? "{}")); } catch { /* ignore corrupt storage */ }
   }, []);
-  const save = (t: Tracked) => { setTracked(t); try { localStorage.setItem("jobpilot.tracked", JSON.stringify(t)); } catch { /* storage unavailable */ } };
-  const track = (job: Job) => { if (!tracked[job.id]) save({ ...tracked, [job.id]: { job, status: "Saved" } }); };
+  const generate = async (job: Job) => {
+    setBusy(job.id); setNotice("");
+    try {
+      const r = await fetch("/api/applications", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jobId: job.id, title: job.title, company: job.company, url: job.url, source: job.source, score: job.score, description: job.description }) });
+      const j = await r.json().catch(() => ({}));
+      if (r.status === 401) setNotice("Sign in to generate documents.");
+      else if (!r.ok) setNotice(j.error || "Could not generate documents.");
+      else setView("applications");
+    } catch { setNotice("Network error. Try again."); } finally { setBusy(""); }
+  };
 
   const filtered = useMemo(() => (data?.jobs ?? []).filter((j) =>
     (!q || `${j.title} ${j.company} ${j.location}`.toLowerCase().includes(q.toLowerCase())) &&
@@ -67,7 +74,7 @@ export default function App() {
 
   const list = (jobs: Job[], n = jobs.length) => jobs.length === 0
     ? <div className="card empty">No vacancies match these filters. Widen the search or lower the minimum score.</div>
-    : <div className="list">{jobs.slice(0, n).map((j) => <JobCard key={j.id} job={j} tracked={!!tracked[j.id]} onTrack={() => track(j)} />)}</div>;
+    : <div className="list">{jobs.slice(0, n).map((j) => <JobCard key={j.id} job={j} busy={busy === j.id} onGenerate={() => generate(j)} />)}</div>;
 
   const s = data?.stats;
   return (
@@ -75,10 +82,11 @@ export default function App() {
       <nav className="side" aria-label="Main">
         <div className="brand">Job<span>Pilot</span> AI</div>
         {NAV.map((n) => (<button key={n.id} aria-current={view === n.id ? "page" : undefined} onClick={() => setView(n.id)}><span aria-hidden>{n.icon}</span>{n.label}</button>))}
-        <small>Live data. Scores are explained, never hidden.</small>
+        <AuthChip me={me} /><small style={{ marginTop: 0 }}>Live data. Scores are explained, never hidden.</small>
       </nav>
       <main>
         {error && <div className="card" role="alert">{error}</div>}
+        {notice && <div className="card" role="status">{notice} {!me && <a href="/auth/sign-in">Sign in</a>}</div>}
         {!data && !error && <div className="card empty" role="status">Scanning job sources…</div>}
         {data && s && view === "dashboard" && (<>
           <section className="welcome">
@@ -86,7 +94,7 @@ export default function App() {
             <p>{s.total} live vacancies scanned from {data.sources.filter((x) => x.ok).length} sources and scored against your {profile.qualification}. {s.newToday} were posted in the last 24 hours.</p>
           </section>
           <section className="grid stats" aria-label="Key numbers">
-            {[["Jobs discovered", s.total], ["Posted in 24h", s.newToday], ["High-match", s.highMatch], ["Remote roles", s.remote], ["Average score", s.avgScore], ["Tracked by you", Object.keys(tracked).length]].map(([l, v]) => (
+            {[["Jobs discovered", s.total], ["Posted in 24h", s.newToday], ["High-match", s.highMatch], ["Remote roles", s.remote], ["Average score", s.avgScore]].map(([l, v]) => (
               <div className="card stat" key={l as string}><b>{v}</b><span>{l}</span></div>))}
           </section>
           <section className="grid two">
@@ -119,24 +127,8 @@ export default function App() {
           {filtered.length > limit && <p><button className="btn" onClick={() => setLimit(limit + 30)}>Show more</button></p>}
         </>)}
         {data && view === "recommended" && (<><h1 style={{ marginBottom: 14 }}>Recommended for you</h1>{list(recommended, 40)}</>)}
-        {view === "applications" && (<>
-          <h1 style={{ marginBottom: 14 }}>My applications</h1>
-          {Object.keys(tracked).length === 0 ? <div className="card empty">Nothing tracked yet. Use “Track application” on any vacancy.</div> :
-            <div className="list">{Object.values(tracked).map(({ job, status }) => (
-              <div className="card" key={job.id}><div className="job-h"><div><h3>{job.title}</h3><p className="muted">{job.company} · {job.source}</p></div>
-                <select aria-label={`Status for ${job.title}`} value={status} onChange={(e) => save({ ...tracked, [job.id]: { job, status: e.target.value } })}>{STATUSES.map((x) => <option key={x}>{x}</option>)}</select></div>
-                <p><a href={job.url} target="_blank" rel="noopener noreferrer">Original vacancy</a></p></div>))}</div>}
-          <p className="muted">Stored in this browser only. Applications are never submitted for you.</p>
-        </>)}
-        {view === "profile" && (<>
-          <h1 style={{ marginBottom: 14 }}>Career profile</h1>
-          <div className="grid two">
-            <div className="card"><h2>Education</h2><p>{profile.qualification}<br />{profile.institution}, {profile.year}</p><h2>Certification</h2><p>{profile.certifications.join(", ")}</p></div>
-            <div className="card"><h2>Skills used for matching</h2><div className="chips">{profile.skills.map((k) => <span className="chip on" key={k}>{k}</span>)}</div></div>
-            <div className="card"><h2>Looking for</h2><p>{profile.levels.join(", ")} (0–{profile.maxYears} years)</p><p>{profile.interests.join(", ")}</p></div>
-            <div className="card"><h2>How scoring works</h2><p className="muted">Qualifications 25, skills 25, experience 20, role relevance 15, certifications 5, location 10. Mandatory limits such as seniority or work authorisation always override a high score.</p></div>
-          </div>
-        </>)}
+        {view === "applications" && <ApplicationsView me={me} />}
+        {view === "profile" && <ProfileView me={me} />}
       </main>
     </div>
   );
