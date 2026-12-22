@@ -123,12 +123,7 @@ export default function App() {
             <label><input type="checkbox" checked={remote} onChange={(e) => setRemote(e.target.checked)} /> Remote only</label>
             <label><input type="checkbox" checked={hide} onChange={(e) => setHide(e.target.checked)} /> Hide not eligible</label>
           </div>
-          <div className="card more">
-            <b>More programmes elsewhere</b>
-            <p className="muted">These open Graduates24 in a new tab. Found a good one? Add its link to your Intake API.</p>
-            <div className="actions">{[["Internships", "internshipprogrammes"], ["Graduate programmes", "graduate_programmes"], ["Learnerships", "learnerships"]].map(([l, p]) => (
-              <a key={p} className="btn ghost" href={`https://www.graduates24.com/${p}`} target="_blank" rel="noopener noreferrer"><Icon n="external" size={14} /> {l}</a>))}</div>
-          </div>
+          
           <p className="muted">{filtered.length} vacancies</p>
           {list(filtered, limit)}
           {filtered.length > limit && <p><button className="btn" onClick={() => setLimit(limit + 30)}>Show more</button></p>}
