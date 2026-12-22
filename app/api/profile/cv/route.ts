@@ -19,9 +19,9 @@ export async function POST(req: NextRequest) {
   if (text.trim().length < 50) return NextResponse.json({ error: "No text found. Scanned CVs are not supported yet; upload a PDF or DOCX with selectable text." }, { status: 422 });
   const p = extractProfile(text);
   const name = file.name.replace(/[^\w. -]/g, "").slice(0, 120);
-  await db()`insert into pilot_profiles (user_id, full_name, email, phone, summary, skills, education, experience, projects, certifications, cv_filename, cv_text)
-    values (${user.id}, ${p.full_name}, ${p.email}, ${p.phone}, ${p.summary}, ${p.skills}, ${p.education}, ${p.experience}, ${p.projects}, ${p.certifications}, ${name}, ${text.slice(0, 60000)})
-    on conflict (user_id) do update set full_name = excluded.full_name, email = excluded.email, phone = excluded.phone, summary = excluded.summary, skills = excluded.skills,
+  await db()`insert into pilot_profiles (user_id, full_name, email, phone, location, summary, skills, education, experience, projects, certifications, cv_filename, cv_text)
+    values (${user.id}, ${p.full_name}, ${p.email}, ${p.phone}, ${p.location}, ${p.summary}, ${p.skills}, ${p.education}, ${p.experience}, ${p.projects}, ${p.certifications}, ${name}, ${text.slice(0, 60000)})
+    on conflict (user_id) do update set full_name = excluded.full_name, email = excluded.email, phone = excluded.phone, location = coalesce(nullif(excluded.location, ''), pilot_profiles.location), summary = excluded.summary, skills = excluded.skills,
       education = excluded.education, experience = excluded.experience, projects = excluded.projects, certifications = excluded.certifications,
       cv_filename = excluded.cv_filename, cv_text = excluded.cv_text, updated_at = now()`;
   const rows = await db()`select full_name, email, phone, location, summary, skills, education, experience, projects, certifications, cv_filename from pilot_profiles where user_id = ${user.id}`;

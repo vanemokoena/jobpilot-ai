@@ -22,7 +22,7 @@ export function generateDocs(p: Prof, job: JobIn) {
   const employer = job.company && job.company !== "Unknown employer" ? ` at ${job.company}` : "";
   const edu = p.education.split("\n")[0]?.trim();
   const cover = [
-    p.full_name, contact, "", "Dear Hiring Manager,", "",
+    p.full_name, contact, "", new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }), "", "Dear Hiring Manager,", "",
     `I am writing to apply for the ${job.title} position${employer}. I have read the vacancy and believe my background fits what you are looking for.`, "",
     [edu ? `My most recent qualification is ${edu}.` : "", relevant.length ? `The role asks for skills that I have, including ${list(relevant.slice(0, 6))}.` : ""].filter(Boolean).join(" "), "",
     "I have attached my CV for your consideration. I would welcome the opportunity to discuss how I can contribute to your team.", "",

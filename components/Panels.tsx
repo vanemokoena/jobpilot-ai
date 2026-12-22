@@ -1,11 +1,14 @@
 "use client";
 import { useEffect, useState } from "react";
 import { authClient } from "@/lib/auth/client";
+import { Icon } from "./Icon";
 
 export interface Me { name: string; email: string }
 type P = Record<string, string | null>;
 const STATUSES = ["Documents prepared", "Applied", "Assessment", "Interview", "Offer", "Rejected", "Withdrawn"];
-const show = (t: string) => t.replace(/^#+ /gm, "");
+function DocView({ text }: { text: string }) {
+  return <div className="docview">{text.split("\n").map((l, i) => l.startsWith("# ") ? <h3 key={i}>{l.slice(2)}</h3> : l.startsWith("## ") ? <h4 key={i}>{l.slice(3)}</h4> : /^[•\-–*]\s/.test(l) ? <p className="bl" key={i}>{l.replace(/^[•\-–*]\s+/, "")}</p> : l ? <p key={i}>{l}</p> : <br key={i} />)}</div>;
+}
 
 export function useMe() {
   const [me, setMe] = useState<Me | null | undefined>(undefined);
@@ -43,7 +46,7 @@ export function ProfileView({ me }: { me: Me | null | undefined }) {
   return (<>
     <h1 style={{ marginBottom: 14 }}>Career profile</h1>
     <div className="card" style={{ marginBottom: 16 }}>
-      <h2>Upload your CV</h2>
+      <h2><Icon n="upload" size={18} /> Upload your CV</h2>
       <p className="muted">PDF or DOCX, up to 3 MB. Your profile is filled from what the CV says; nothing is added. Uploading again replaces the extracted fields.</p>
       <input type="file" aria-label="CV file" accept=".pdf,.docx" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
       {p?.cv_filename && <p className="muted">Current CV: {p.cv_filename}</p>}
@@ -75,12 +78,12 @@ export function ApplicationsView({ me }: { me: Me | null | undefined }) {
           <div className="job-h"><div><h3>{a.job_title}</h3><p className="muted">{a.company} · {a.job_source} · match {a.match_score} · generated {new Date(a.created_at).toLocaleDateString("en-ZA")}</p></div>
             <select aria-label={`Status for ${a.job_title}`} value={a.status} onChange={(e) => setStatus(a.id, e.target.value)}>{STATUSES.map((s) => <option key={s}>{s}</option>)}</select></div>
           <div className="actions" style={{ margin: "8px 0" }}>
-            <a className="btn" href={`/api/applications/${a.id}/file?type=resume`}>Download CV (.docx)</a>
-            <a className="btn" href={`/api/applications/${a.id}/file?type=cover`}>Download cover letter (.docx)</a>
-            <a className="btn ghost" href={a.job_url} target="_blank" rel="noopener noreferrer">View original vacancy</a>
+            <a className="btn" href={`/api/applications/${a.id}/file?type=resume`}><Icon n="download" size={15} /> Download CV (.docx)</a>
+            <a className="btn" href={`/api/applications/${a.id}/file?type=cover`}><Icon n="download" size={15} /> Download cover letter (.docx)</a>
+            <a className="btn ghost" href={a.job_url} target="_blank" rel="noopener noreferrer"><Icon n="external" size={15} /> View original vacancy</a>
           </div>
-          <details><summary>Preview CV</summary><pre className="doc">{show(a.resume)}</pre></details>
-          <details><summary>Preview cover letter</summary><pre className="doc">{show(a.cover_letter)}</pre></details>
+          <details><summary>Preview CV</summary><DocView text={a.resume} /></details>
+          <details><summary>Preview cover letter</summary><DocView text={a.cover_letter} /></details>
           <p className="muted">Nothing is sent for you. Review the documents, then apply on the original vacancy.</p>
         </div>))}</div>}
   </>);

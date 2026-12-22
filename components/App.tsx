@@ -2,13 +2,14 @@
 import { useEffect, useMemo, useState } from "react";
 import type { ApiResponse, Job, Row } from "@/lib/types";
 import { profile } from "@/lib/profile";
+import { Icon } from "./Icon";
 import { ApplicationsView, AuthChip, ProfileView, useMe } from "./Panels";
 
 type View = "dashboard" | "discover" | "recommended" | "applications" | "profile";
 const NAV: { id: View; label: string; icon: string }[] = [
-  { id: "dashboard", label: "Dashboard", icon: "▦" }, { id: "discover", label: "Discover Jobs", icon: "◎" },
-  { id: "recommended", label: "Recommended", icon: "★" }, { id: "applications", label: "My Applications", icon: "✓" },
-  { id: "profile", label: "Career Profile", icon: "☺" },
+  { id: "dashboard", label: "Dashboard", icon: "home" }, { id: "discover", label: "Discover Jobs", icon: "search" },
+  { id: "recommended", label: "Recommended", icon: "star" }, { id: "applications", label: "My Applications", icon: "file" },
+  { id: "profile", label: "Career Profile", icon: "user" },
 ];
 const ago = (iso: string) => { const d = Math.floor((Date.now() - Date.parse(iso)) / 864e5); return d <= 0 ? "today" : d === 1 ? "yesterday" : `${d} days ago`; };
 
@@ -23,7 +24,7 @@ function JobCard({ job, busy, onGenerate }: { job: Job; busy: boolean; onGenerat
   return (
     <article className="job">
       <div className="job-h">
-        <div><h3>{job.title}</h3><p className="muted">{job.company} · {job.location}{job.remote ? " (remote)" : ""}</p></div>
+        <div className="jt"><span className="av" aria-hidden>{job.company.slice(0, 1).toUpperCase()}</span><div><h3>{job.title}</h3><p className="muted"><Icon n="pin" size={13} /> {job.company} · {job.location}{job.remote ? " (remote)" : ""}</p></div></div>
         <span className={`badge ${cls}`}>{job.match}: {job.score}</span>
       </div>
       <p className="meta">{job.source} · posted {ago(job.postedAt)}{job.salary ? ` · ${job.salary}` : ""}{job.type ? ` · ${job.type}` : ""}</p>
@@ -37,8 +38,8 @@ function JobCard({ job, busy, onGenerate }: { job: Job; busy: boolean; onGenerat
         {job.barriers.length > 0 && <ul className="warn">{job.barriers.map((b) => <li key={b}>{b}</li>)}</ul>}
       </details>
       <div className="actions">
-        <a className="btn" href={job.url} target="_blank" rel="noopener noreferrer">View original vacancy</a>
-        <button className="btn ghost" disabled={busy} onClick={onGenerate}>{busy ? "Generating…" : "Generate resume & cover letter"}</button>
+        <a className="btn" href={job.url} target="_blank" rel="noopener noreferrer"><Icon n="external" size={15} /> View original vacancy</a>
+        <button className="btn ghost" disabled={busy} onClick={onGenerate}><Icon n="sparkles" size={15} /> {busy ? "Generating…" : "Generate resume & cover letter"}</button>
       </div>
     </article>
   );
@@ -81,7 +82,7 @@ export default function App() {
     <div className="shell">
       <nav className="side" aria-label="Main">
         <div className="brand">Job<span>Pilot</span> AI</div>
-        {NAV.map((n) => (<button key={n.id} aria-current={view === n.id ? "page" : undefined} onClick={() => setView(n.id)}><span aria-hidden>{n.icon}</span>{n.label}</button>))}
+        {NAV.map((n) => (<button key={n.id} aria-current={view === n.id ? "page" : undefined} onClick={() => setView(n.id)}><Icon n={n.icon} />{n.label}</button>))}
         <AuthChip me={me} /><small style={{ marginTop: 0 }}>Live data. Scores are explained, never hidden.</small>
       </nav>
       <main>
@@ -89,13 +90,13 @@ export default function App() {
         {notice && <div className="card" role="status">{notice} {!me && <a href="/auth/sign-in">Sign in</a>}</div>}
         {!data && !error && <div className="card empty" role="status">Scanning job sources…</div>}
         {data && s && view === "dashboard" && (<>
-          <section className="welcome">
-            <h1>Welcome back. {s.highMatch} strong opportunities are waiting.</h1>
+          <section className="welcome"><span className="wf w1"><Icon n="sparkles" size={30} /></span><span className="wf w2"><Icon n="briefcase" size={30} /></span>
+            <h1>Welcome back{me?.name ? `, ${me.name.split(" ")[0]}` : ""}. {s.highMatch} strong opportunities are waiting.</h1>
             <p>{s.total} live vacancies scanned from {data.sources.filter((x) => x.ok).length} sources and scored against your {profile.qualification}. {s.newToday} were posted in the last 24 hours.</p>
           </section>
           <section className="grid stats" aria-label="Key numbers">
-            {[["Jobs discovered", s.total], ["Posted in 24h", s.newToday], ["High-match", s.highMatch], ["Remote roles", s.remote], ["Average score", s.avgScore]].map(([l, v]) => (
-              <div className="card stat" key={l as string}><b>{v}</b><span>{l}</span></div>))}
+            {[["Jobs discovered", s.total, "briefcase"], ["Posted in 24h", s.newToday, "clock"], ["High-match", s.highMatch, "star"], ["Remote roles", s.remote, "globe"], ["Average score", s.avgScore, "chart"]].map(([l, v, ic]) => (
+              <div className="card stat" key={l as string}><span className="ico"><Icon n={ic as string} size={20} /></span><b>{v}</b><span>{l}</span></div>))}
           </section>
           <section className="grid two">
             <div className="card"><h2>Vacancies posted, last 14 days</h2>
@@ -121,6 +122,12 @@ export default function App() {
             <select aria-label="Minimum score" value={min} onChange={(e) => setMin(+e.target.value)}>{[0, 35, 50, 65, 80].map((n) => <option key={n} value={n}>Score {n}+</option>)}</select>
             <label><input type="checkbox" checked={remote} onChange={(e) => setRemote(e.target.checked)} /> Remote only</label>
             <label><input type="checkbox" checked={hide} onChange={(e) => setHide(e.target.checked)} /> Hide not eligible</label>
+          </div>
+          <div className="card more">
+            <b>More programmes elsewhere</b>
+            <p className="muted">These open Graduates24 in a new tab. Found a good one? Add its link to your Intake API.</p>
+            <div className="actions">{[["Internships", "internshipprogrammes"], ["Graduate programmes", "graduate_programmes"], ["Learnerships", "learnerships"]].map(([l, p]) => (
+              <a key={p} className="btn ghost" href={`https://www.graduates24.com/${p}`} target="_blank" rel="noopener noreferrer"><Icon n="external" size={14} /> {l}</a>))}</div>
           </div>
           <p className="muted">{filtered.length} vacancies</p>
           {list(filtered, limit)}
